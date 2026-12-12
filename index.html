@@ -1,0 +1,574 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>BloodWork</title>
+<meta name="description" content="BloodWork reads your lab reports and explains your blood work entirely on your iPhone. Free, with no account, no servers, no ads and no tracking.">
+<link rel="icon" type="image/png" href="favicon.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=Outfit:wght@200;300;400;500&display=swap">
+<link rel="stylesheet" href="site.css">
+</head>
+<body>
+<style>
+  /* Home page only */
+  .hero { padding-block: clamp(48px, 7vw, 96px) clamp(64px, 9vw, 120px); }
+  .hero .wrap { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 0.85fr); gap: clamp(32px, 5vw, 72px); align-items: center; }
+  .hero-copy { display: grid; gap: 28px; min-width: 0; }
+  .hero h1 span { display: block; }
+  .hero h1 .dim { color: var(--muted); }
+  .hero-meta { display: flex; flex-wrap: wrap; gap: 18px; font-family: var(--mono); font-size: 13px; color: var(--faint); }
+  .hero-meta b { color: var(--optimal); font-weight: 500; }
+  @media (max-width: 900px) { .hero .wrap { grid-template-columns: minmax(0, 1fr); } }
+
+  /* Phone mockup of the Results screen */
+  .phone {
+    width: min(360px, 100%); margin-inline: auto; aspect-ratio: 9 / 18.6;
+    border-radius: 52px; padding: 12px;
+    background: linear-gradient(160deg, #2a272c, #0e0d10);
+    border: 1px solid rgba(255,255,255,.12);
+    box-shadow: 0 50px 120px -30px rgba(155,94,107,.55), 0 0 0 1px rgba(0,0,0,.6) inset;
+    position: relative;
+  }
+  .screen {
+    position: relative; height: 100%; border-radius: 41px; overflow: hidden;
+    background: var(--bg);
+    padding: 46px 16px 16px;
+    display: flex; flex-direction: column; gap: 10px;
+  }
+  .screen::before { content: ""; position: absolute; inset: 0; background-image: radial-gradient(rgba(255,255,255,.06) 1px, transparent 1.2px); background-size: 14px 14px; }
+  .screen::after { content: ""; position: absolute; width: 120%; height: 55%; left: -10%; top: 20%; background: radial-gradient(closest-side, rgba(155,94,107,.55), transparent); filter: blur(20px); transition: background .5s; }
+  .screen > * { position: relative; z-index: 1; }
+  .island { position: absolute; top: 12px; left: 50%; translate: -50% 0; width: 92px; height: 26px; border-radius: 20px; background: #000; z-index: 2; }
+  .s-title { font-family: var(--display); font-size: 25px; letter-spacing: -.02em; font-weight: 300; }
+  .s-sub { font-size: 11px; color: var(--muted); margin-top: -6px; }
+  .counts { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+  .count { border-radius: 16px; padding: 10px 6px; text-align: center; background: linear-gradient(180deg, var(--c, rgba(255,255,255,.1)), rgba(255,255,255,.03)); border: 1px solid var(--stroke); }
+  .count b { display: block; font-family: var(--display); font-weight: 400; font-size: 20px; }
+  .count span { font-size: 9.5px; color: var(--muted); }
+  .zcard { border-radius: 22px; padding: 14px; display: grid; gap: 12px; }
+  .zhead { min-height: 74px; display: grid; gap: 6px; }
+  .zname { font-size: 13px; display: flex; justify-content: space-between; }
+  .zval { font-family: var(--display); font-weight: 300; font-size: 30px; line-height: 1; }
+  .zval small { font-size: 12px; color: var(--muted); margin-left: 4px; }
+  .chip { justify-self: start; display: inline-flex; align-items: center; gap: 6px; font-size: 10px; padding: 3px 9px; border-radius: 99px; background: color-mix(in srgb, var(--zc) 18%, transparent); border: 1px solid color-mix(in srgb, var(--zc) 40%, transparent); color: var(--zc); }
+  .chip::before { content: ""; width: 5px; height: 5px; border-radius: 50%; background: var(--zc); }
+  .bars { position: relative; display: flex; align-items: flex-end; gap: 4px; height: 70px; }
+  .bar { flex: 1; height: 46px; border-radius: 6px; background: var(--bc); opacity: .45; transition: height .35s cubic-bezier(.2,.8,.2,1), opacity .3s; }
+  .bar.near { height: 56px; opacity: .6; }
+  .bar.on { height: 70px; opacity: 1; box-shadow: 0 0 14px var(--bc); }
+  .finger { position: absolute; bottom: -10px; width: 34px; height: 34px; margin-left: -17px; border-radius: 50%; background: rgba(255,255,255,.18); border: 1px solid rgba(255,255,255,.35); backdrop-filter: blur(4px); transition: left .35s cubic-bezier(.2,.8,.2,1); pointer-events: none; }
+  .underline { display: flex; gap: 4px; }
+  .underline i { height: 3px; border-radius: 3px; }
+  .mini-cards { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .mini { border-radius: 18px; padding: 10px; display: grid; gap: 6px; font-size: 10px; color: var(--muted); }
+  .mini b { font-family: var(--display); font-weight: 400; font-size: 18px; color: var(--ink); }
+  .track { position: relative; height: 3px; border-radius: 3px; background: rgba(255,255,255,.12); }
+  .track::before { content: ""; position: absolute; left: 25%; width: 50%; height: 100%; border-radius: 3px; background: rgba(95,211,166,.45); }
+  .pdot { position: absolute; top: 50%; width: 9px; height: 9px; margin: -4.5px 0 0 -4.5px; border-radius: 50%; background: var(--zc); box-shadow: 0 0 8px var(--zc); }
+  .pdot::after { content: ""; position: absolute; inset: 0; border-radius: 50%; background: var(--zc); animation: ring 2.4s ease-out infinite; }
+  @keyframes ring { 0% { transform: scale(1); opacity: .6 } 62% { transform: scale(2.4); opacity: 0 } 100% { transform: scale(2.4); opacity: 0 } }
+
+  /* Big privacy statement that lights up word by word while you scroll */
+  .statement { padding-block: 0; height: 240vh; position: relative; }
+  .statement .sticky { position: sticky; top: 0; min-height: 100vh; display: flex; align-items: center; }
+  .statement p {
+    font-family: var(--display); font-weight: 300; letter-spacing: -0.04em;
+    font-size: clamp(40px, 7.4vw, 104px); line-height: 1.02; text-wrap: balance; max-width: 15ch;
+  }
+  .statement .w { transition: color .35s, opacity .35s; }
+  .statement.armed .w { opacity: .18; }
+  .statement.armed .w.lit { opacity: 1; }
+  .statement .w.key.lit { color: var(--optimal); }
+  @media (max-width: 700px) { .statement { height: 200vh; } }
+
+  /* Four promises */
+  .promises { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; margin-top: 48px; }
+  .promise { padding: clamp(24px, 3.4vw, 40px); display: grid; gap: 14px; align-content: start; min-width: 0; }
+  .promise h3 { font-size: clamp(34px, 4.4vw, 56px); font-weight: 300; letter-spacing: -0.035em; }
+  .promise p { color: var(--muted); max-width: 30em; }
+  .promise .mono { font-size: 12.5px; color: var(--faint); }
+  @media (max-width: 760px) { .promises { grid-template-columns: minmax(0, 1fr); } }
+
+  /* On-device pipeline */
+  .device { display: grid; grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr); gap: clamp(28px, 5vw, 64px); align-items: start; }
+  .device-copy { display: grid; gap: 22px; min-width: 0; }
+  .pipeline { padding: clamp(18px, 2.6vw, 28px); display: grid; gap: 10px; min-width: 0; }
+  .step { display: grid; grid-template-columns: 44px minmax(0, 1fr) auto; gap: 14px; align-items: center; padding: 14px; border-radius: 18px; background: rgba(10,10,12,.45); border: 1px solid var(--stroke); }
+  .step .ic { width: 44px; height: 44px; border-radius: 14px; display: grid; place-items: center; background: var(--glass-strong); }
+  .step .ic svg { width: 22px; height: 22px; stroke: var(--ink); fill: none; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+  .step b { font-weight: 500; display: block; }
+  .step span { font-size: 14px; color: var(--muted); }
+  .step .where { font-family: var(--mono); font-size: 11.5px; color: var(--optimal); white-space: nowrap; }
+  .connector { width: 2px; height: 14px; margin-left: 35px; background: linear-gradient(var(--optimal), transparent); opacity: .6; }
+  .netlog { margin-top: 8px; padding: 16px 18px; border-radius: 18px; border: 1px dashed rgba(240,112,90,.45); font-family: var(--mono); font-size: 13px; color: var(--muted); display: flex; flex-wrap: wrap; gap: 10px 24px; justify-content: space-between; }
+  .netlog b { color: var(--ink); font-weight: 500; }
+  .netlog .z { color: var(--optimal); }
+  @media (max-width: 900px) { .device { grid-template-columns: minmax(0, 1fr); } }
+  @media (max-width: 480px) { .step { grid-template-columns: 40px minmax(0, 1fr); } .step .where { grid-column: 2; } }
+
+  .ai-note { padding: 22px 24px; display: grid; gap: 10px; }
+  .ai-note p { color: var(--muted); font-size: 15.5px; }
+
+  /* How it works */
+  .flow { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; margin-top: 44px; counter-reset: s; }
+  .flow li { list-style: none; padding: 24px; display: grid; gap: 10px; align-content: start; min-width: 0; }
+  .flow li::before { counter-increment: s; content: "0" counter(s); font-family: var(--mono); font-size: 13px; color: var(--optimal); }
+  .flow li p { color: var(--muted); font-size: 15.5px; }
+  @media (max-width: 960px) { .flow { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  @media (max-width: 560px) { .flow { grid-template-columns: minmax(0, 1fr); } }
+  .flow { padding: 0; margin-bottom: 0; }
+
+  /* Features */
+  .features { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 14px; margin-top: 44px; }
+  .feature { padding: 26px; display: grid; gap: 12px; align-content: start; min-width: 0; }
+  .feature p { color: var(--muted); font-size: 15.5px; }
+  .f-wide { grid-column: span 3; }
+  .f-third { grid-column: span 2; }
+  @media (max-width: 900px) { .f-wide, .f-third { grid-column: span 6; } }
+  .systems { display: flex; flex-wrap: wrap; gap: 6px; }
+  .systems span { font-size: 12.5px; padding: 5px 10px; border-radius: 99px; border: 1px solid var(--stroke); background: rgba(255,255,255,.03); color: #d6d0d3; }
+  .systems span::before { content: ""; display: inline-block; width: 6px; height: 6px; border-radius: 50%; margin-right: 6px; background: var(--sc); vertical-align: 1px; }
+  .units { font-family: var(--mono); font-size: 13px; color: var(--faint); display: flex; gap: 14px; flex-wrap: wrap; }
+  .spark { height: 64px; }
+  .spark path { fill: none; stroke: var(--ink); stroke-width: 3; stroke-linecap: round; stroke-dasharray: 2 8 28 7 60 8 14 6; }
+  .spark .band { fill: rgba(95,211,166,.12); stroke: none; }
+
+  /* Control */
+  /* Pricing */
+  .pricing { display: grid; grid-template-columns: 1.2fr 1fr; gap: 14px; margin-top: 44px; align-items: stretch; }
+  .pricing .plan { padding: clamp(24px, 3.4vw, 40px); display: grid; gap: 14px; align-content: start; min-width: 0; }
+  .pricing .plan h3 { font-size: clamp(30px, 3.6vw, 46px); font-weight: 300; letter-spacing: -0.03em; }
+  .pricing .plan p { color: var(--muted); }
+  .pricing ul { margin: 0; padding: 0; list-style: none; display: grid; gap: 10px; }
+  .pricing li { color: var(--muted); padding-left: 22px; position: relative; }
+  .pricing li::before { content: ""; position: absolute; left: 2px; top: .62em; width: 8px; height: 8px; border-radius: 50%; background: var(--optimal); box-shadow: 0 0 10px var(--optimal); }
+  .free-badge { display: inline-flex; align-items: center; gap: 8px; font-family: var(--mono); font-size: 12px; letter-spacing: .08em; text-transform: uppercase; color: #0b0b0d; background: var(--optimal); border-radius: 999px; padding: 6px 12px; justify-self: start; }
+  @media (max-width: 860px) { .pricing { grid-template-columns: minmax(0, 1fr); } }
+  /* Live Activity mock */
+  .la { margin-top: 6px; border-radius: 26px; padding: 14px 16px; background: rgba(12,12,16,.82); border: 1px solid rgba(255,255,255,.08); display: grid; grid-template-columns: auto 1fr auto; gap: 12px; align-items: center; position: relative; overflow: hidden; }
+  .la::before { content: ""; position: absolute; inset: -40% auto auto -20%; width: 70%; height: 180%; background: radial-gradient(circle, rgba(169,155,255,.45), transparent 60%); pointer-events: none; }
+  .la .orb { width: 44px; height: 44px; border-radius: 50%; background: radial-gradient(circle, rgba(169,155,255,.65), rgba(169,155,255,.12)); box-shadow: 0 0 18px rgba(169,155,255,.7); position: relative; }
+  .la .orb::after { content: ""; position: absolute; inset: -4px; border-radius: 50%; border: 3px solid rgba(169,155,255,.25); border-top-color: #a99bff; animation: la-spin 6s linear infinite; }
+  .la b { display: block; font-weight: 500; }
+  .la small { color: var(--muted); font-size: 13px; }
+  .la .take { background: #a99bff; color: #0b0b0d; border-radius: 999px; padding: 8px 14px; font-weight: 600; font-size: 14px; box-shadow: 0 0 14px rgba(169,155,255,.7); position: relative; }
+  .la .bar { grid-column: 1 / -1; height: 5px; border-radius: 3px; background: rgba(169,155,255,.18); overflow: hidden; position: relative; }
+  .la .bar i { position: absolute; inset: 0 30% 0 0; background: #a99bff; box-shadow: 0 0 10px #a99bff; border-radius: 3px; }
+  @keyframes la-spin { to { transform: rotate(360deg); } }
+  @media (prefers-reduced-motion: reduce) { .la .orb::after { animation: none; } }
+  .control { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; margin-top: 44px; }
+  .control > div { padding: 26px; display: grid; gap: 10px; align-content: start; min-width: 0; }
+  .control p { color: var(--muted); font-size: 15.5px; }
+  @media (max-width: 860px) { .control { grid-template-columns: minmax(0, 1fr); } }
+
+  /* FAQ */
+  .faq { display: grid; gap: 10px; margin-top: 36px; max-width: 860px; }
+  .faq details { padding: 4px 22px; border-radius: 20px; }
+  .faq summary { cursor: pointer; list-style: none; padding: 18px 0; font-size: 18px; display: flex; justify-content: space-between; gap: 16px; }
+  .faq summary::-webkit-details-marker { display: none; }
+  .faq summary::after { content: "+"; font-family: var(--mono); color: var(--muted); transition: transform .25s; }
+  .faq details[open] summary::after { transform: rotate(45deg); }
+  .faq details p { color: var(--muted); padding-bottom: 20px; max-width: 64ch; }
+
+  .closing { text-align: left; display: grid; gap: 28px; }
+  .closing h2 { font-size: clamp(44px, 7vw, 96px); max-width: 12ch; }
+
+  @media (prefers-reduced-motion: reduce) {
+    .pdot::after { animation: none; }
+    .bar, .finger { transition: none; }
+    .statement { height: auto; }
+    .statement .sticky { position: static; min-height: 0; padding-block: 120px; }
+  }
+</style>
+
+<div class="glows" aria-hidden="true"><div class="glow a"></div><div class="glow b"></div><div class="glow c"></div></div>
+
+<nav class="nav" aria-label="Main">
+  <div class="wrap">
+    <a class="brand" href="index.html" aria-label="BloodWork home"><img class="app-icon" src="app-icon.png" alt="" width="34" height="34">BloodWork</a>
+    <div class="nav-links">
+      <a href="#privacy">Privacy</a>
+      <a href="#pricing">Free</a>
+      <a href="#how">How it works</a>
+      <a href="#features">Features</a>
+      <a href="support.html">Support</a>
+    </div>
+    <span class="pill"><span class="dot" aria-hidden="true"></span>Coming to the App Store</span>
+  </div>
+</nav>
+
+<main>
+  <section class="hero">
+    <div class="wrap">
+      <div class="hero-copy">
+        <span class="eyebrow">Blood work, read on your iPhone</span>
+        <h1><span>Your blood work.</span><span>Your iPhone.</span><span class="dim">Nowhere else.</span></h1>
+        <p class="lede">BloodWork scans your lab reports, reads every value and shows you what to work on, entirely on your device. No account, no BloodWork servers, no one else looking. Free, with every feature.</p>
+        <div class="actions">
+          <a class="btn light" href="#privacy">Read the privacy promise</a>
+          <a class="btn glass" href="#how">See how it works</a>
+        </div>
+        <div class="hero-meta"><span><b>0</b> servers</span><span><b>0</b> accounts</span><span><b>0</b> trackers</span><span><b>0</b> ads</span><span><b>Free</b></span><span>276 biomarkers · 16 body systems</span></div>
+      </div>
+
+      <div class="phone" role="img" aria-label="The BloodWork Results screen: 12 results optimal, 1 borderline, 2 out of range, with a finger sliding across the bar of results.">
+        <div class="island"></div>
+        <div class="screen" id="screen">
+          <div class="s-title">Your results</div>
+          <div class="s-sub">All results · 15 biomarkers from 3 reports</div>
+          <div class="counts">
+            <div class="count" style="--c: rgba(95,211,166,.18)"><b>12</b><span>Optimal</span></div>
+            <div class="count" style="--c: rgba(242,165,90,.18)"><b>1</b><span>Borderline</span></div>
+            <div class="count" style="--c: rgba(240,112,90,.2)"><b>2</b><span>Out of range</span></div>
+          </div>
+          <div class="zcard glass">
+            <div class="zhead" aria-hidden="true">
+              <div class="zname"><span id="zName">LDL cholesterol</span><span>↗</span></div>
+              <div class="zval"><span id="zVal">118</span><small id="zUnit">mg/dL</small></div>
+              <span class="chip" id="zChip" style="--zc: var(--out)">Out of range</span>
+            </div>
+            <div class="bars" id="bars" aria-hidden="true"><span class="finger" id="finger"></span></div>
+            <div class="underline" aria-hidden="true"><i style="flex:12; background: linear-gradient(90deg, rgba(95,211,166,.15), var(--optimal))"></i><i style="flex:1.4; background: var(--borderline)"></i><i style="flex:2; background: linear-gradient(90deg, var(--out), rgba(240,112,90,.35))"></i></div>
+          </div>
+          <div class="mini-cards" aria-hidden="true">
+            <div class="mini glass">Lipids &amp; heart<b>118 <small class="soft">mg/dL</small></b><div class="track"><span class="pdot" style="left: 82%; --zc: var(--out)"></span></div>LDL · target &lt;100</div>
+            <div class="mini glass">Vitamins &amp; bone<b>24 <small class="soft">ng/mL</small></b><div class="track"><span class="pdot" style="left: 18%; --zc: var(--out)"></span></div>Vitamin D · 30–100</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="statement" id="privacy" aria-label="Privacy">
+    <div class="sticky">
+      <div class="wrap">
+        <p id="statement">Your results are some of the most personal data you have. <span class="key">So they stay on your iPhone.</span> Read there. Stored there. Explained there.</p>
+      </div>
+    </div>
+  </section>
+
+  <section aria-labelledby="promises-title">
+    <div class="wrap">
+      <span class="eyebrow reveal">The privacy promise</span>
+      <h2 id="promises-title" class="reveal" style="margin-top: 16px; max-width: 14ch;">Private by design, not by setting.</h2>
+      <div class="promises">
+        <article class="promise glass reveal">
+          <h3>No account.</h3>
+          <p>There's nothing to sign up for. Open the app and start. BloodWork never asks for your name, email or phone number.</p>
+          <span class="mono">Sign-in screens: none</span>
+        </article>
+        <article class="promise glass reveal" data-delay=".08">
+          <h3>No BloodWork cloud.</h3>
+          <p>Scans, recognized text, results, notes and your profile are saved inside the app on your iPhone, protected by iOS file encryption while your phone is locked. Want them on your iPad too? Turn on iCloud sync and they go to <em>your own</em> private iCloud, with health details in encrypted fields. Off unless you turn it on.</p>
+          <span class="mono">Servers that receive your data: none</span>
+        </article>
+        <article class="promise glass reveal">
+          <h3>No tracking.</h3>
+          <p>No analytics, no advertising identifiers, no third-party SDKs. We don't know who uses BloodWork, and we don't want to.</p>
+          <span class="mono">App Store label: Data Not Collected</span>
+        </article>
+        <article class="promise glass reveal" data-delay=".08">
+          <h3>No ads.</h3>
+          <p>Your health data is never a product. There are no ads, and nothing in the app is built to sell to you or about you.</p>
+          <span class="mono">Ad networks: none</span>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <section aria-labelledby="device-title">
+    <div class="wrap device">
+      <div class="device-copy">
+        <span class="eyebrow reveal">On-device intelligence</span>
+        <h2 id="device-title" class="reveal">Apple's on-device AI does the reading.</h2>
+        <p class="lede reveal">Every step that touches your report runs on your iPhone, using frameworks built into iOS. Nothing in the chain needs the internet.</p>
+        <div class="ai-note glass reveal">
+          <h3>Apple Intelligence, where your iPhone has it</h3>
+          <p>On iPhones with Apple Intelligence turned on, BloodWork uses Apple's on-device language model to catch values the rules missed, to write a plain-language summary and to explain any result when you tap <em>Explain this result</em>. It runs on the iPhone's own chip. Anything it suggests is marked so you can check it.</p>
+          <p>On other iPhones, BloodWork uses its own rule-based reader and summaries. Both work fully offline.</p>
+        </div>
+      </div>
+
+      <div class="pipeline glass reveal" aria-label="How a report is read">
+        <div class="step">
+          <span class="ic" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 8V6a2 2 0 0 1 2-2h2M16 4h2a2 2 0 0 1 2 2v2M20 16v2a2 2 0 0 1-2 2h-2M8 20H6a2 2 0 0 1-2-2v-2"/><path d="M8 9h8M8 12h8M8 15h5"/></svg></span>
+          <div><b>Scan</b><span>VisionKit document camera, or a photo or PDF you pick</span></div>
+          <span class="where">on device</span>
+        </div>
+        <div class="connector" aria-hidden="true"></div>
+        <div class="step">
+          <span class="ic" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 7V5h16v2M9 19h6M12 5v14"/></svg></span>
+          <div><b>Read the text</b><span>Apple Vision text recognition, English and Bulgarian</span></div>
+          <span class="where">on device</span>
+        </div>
+        <div class="connector" aria-hidden="true"></div>
+        <div class="step">
+          <span class="ic" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="6" cy="12" r="2"/><circle cx="12" cy="7" r="2"/><circle cx="18" cy="14" r="2"/><path d="M7.6 10.8l2.8-2.6M13.6 8.4l3 4.2"/></svg></span>
+          <div><b>Match biomarkers</b><span>276 tests, units converted, ranges read from your report</span></div>
+          <span class="where">on device</span>
+        </div>
+        <div class="connector" aria-hidden="true"></div>
+        <div class="step">
+          <span class="ic" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 3l1.8 4.7L18.5 9.5l-4.7 1.8L12 16l-1.8-4.7L5.5 9.5l4.7-1.8z"/><path d="M18 15l.8 2.2L21 18l-2.2.8L18 21l-.8-2.2L15 18l2.2-.8z"/></svg></span>
+          <div><b>Explain</b><span>Apple Intelligence on-device model, or built-in rules</span></div>
+          <span class="where">on device</span>
+        </div>
+        <div class="connector" aria-hidden="true"></div>
+        <div class="step">
+          <span class="ic" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="5" y="10" width="14" height="10" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg></span>
+          <div><b>Save</b><span>App storage with iOS Complete file protection, plus your own iCloud only if you turn on sync</span></div>
+          <span class="where">on device</span>
+        </div>
+        <div class="netlog"><span>Data sent to BloodWork servers</span><b class="z">none · there are no servers</b></div>
+      </div>
+    </div>
+  </section>
+
+  <section id="how" aria-labelledby="how-title">
+    <div class="wrap">
+      <span class="eyebrow reveal">How it works</span>
+      <h2 id="how-title" class="reveal" style="margin-top: 16px; max-width: 16ch;">From paper report to clear next steps.</h2>
+      <ol class="flow">
+        <li class="glass reveal"><h3>Scan or import</h3><p>Scan pages with the camera, choose photos, import a PDF, or type results in yourself.</p></li>
+        <li class="glass reveal" data-delay=".06"><h3>Check every value</h3><p>BloodWork shows what it read next to the line it came from. Fix anything before it's saved.</p></li>
+        <li class="glass reveal" data-delay=".12"><h3>See all your results</h3><p>The latest reading of every biomarker, out-of-range results first, with the change since your last test.</p></li>
+        <li class="glass reveal" data-delay=".18"><h3>Know what helps</h3><p>Habits ranked by how many of your results they help, and questions to bring to your doctor.</p></li>
+      </ol>
+    </div>
+  </section>
+
+  <section id="features" aria-labelledby="features-title">
+    <div class="wrap">
+      <span class="eyebrow reveal">Features</span>
+      <h2 id="features-title" class="reveal" style="margin-top: 16px; max-width: 15ch;">Made to be read at a glance, and touched.</h2>
+      <div class="features">
+        <article class="feature glass f-wide reveal">
+          <h3>276 biomarkers across 16 body systems</h3>
+          <p>From a full blood count to thyroid antibodies, hormones, clotting, infections and tumor markers. Positive and negative tests too, and values BloodWork can calculate itself, like HOMA-IR and non-HDL cholesterol.</p>
+          <div class="systems" aria-label="Body systems">
+            <span style="--sc:#ff6b86">Blood count</span><span style="--sc:#4fc3f7">Glucose</span><span style="--sc:#f2a55a">Lipids &amp; heart</span><span style="--sc:#9b8cff">Kidney</span><span style="--sc:#b5e36a">Liver</span><span style="--sc:#e0896b">Iron</span><span style="--sc:#e06be0">Vitamins &amp; bone</span><span style="--sc:#6fd6c8">Thyroid</span><span style="--sc:#f28bc0">Hormones</span><span style="--sc:#ffd166">Immune</span><span style="--sc:#ff8a65">Clotting</span><span style="--sc:#9ccc65">Digestion</span><span style="--sc:#64b5f6">Infections</span><span style="--sc:#b39ddb">Tumor markers</span><span style="--sc:#ef9a9a">Hematology</span><span style="--sc:#b9afb3">Other tests</span>
+          </div>
+        </article>
+        <article class="feature glass f-wide reveal" data-delay=".08">
+          <h3>Slide across your results</h3>
+          <p>Every biomarker is a bar, grouped by zone. Run your finger along them and each one comes up in turn, with a light tap for each and a firmer one when you cross into another zone.</p>
+          <div class="units"><span>optimal</span><span>borderline</span><span>out of range</span></div>
+        </article>
+        <article class="feature glass f-third reveal">
+          <h3>History you can touch</h3>
+          <p>Slide along a biomarker's chart to see every earlier test, with your normal range drawn behind it.</p>
+          <svg class="spark" viewBox="0 0 300 64" preserveAspectRatio="none" aria-hidden="true"><rect class="band" x="0" y="18" width="300" height="26"/><path d="M6 50 C 60 46, 90 20, 140 30 S 230 36, 294 14"/></svg>
+        </article>
+        <article class="feature glass f-third reveal" data-delay=".06">
+          <h3>Insights that connect</h3>
+          <p>44 everyday habits ranked by how many of your results they help, and patterns like blood sugar and triglycerides moving together.</p>
+        </article>
+        <article class="feature glass f-third reveal" data-delay=".12">
+          <h3>Your units, your language</h3>
+          <p>Reads English and Bulgarian lab reports, including Bulgarian names, units and ranges like "до 5,2". Show results in mg/dL or mmol/L, with the app in English or Bulgarian.</p>
+          <div class="units"><span>mg/dL</span><span>mmol/L</span><span>µmol/L</span><span>×10⁹/L</span></div>
+        </article>
+        <article class="feature glass f-wide reveal">
+          <h3>Medications, live on your Lock Screen</h3>
+          <p>Add what you take and when. The next dose counts down on your Lock Screen and in the Dynamic Island, glowing in the colour you gave it. Tap <strong>Take</strong> right there, no need to open the app. Results shows a medication check too.</p>
+          <div class="la" aria-hidden="true">
+            <span class="orb"></span>
+            <div><b>Vitamin D3</b><small>2000 IU · 09:00 · in 12:40</small></div>
+            <span class="take">✓ Take</span>
+            <span class="bar"><i></i></span>
+          </div>
+        </article>
+        <article class="feature glass f-wide reveal" data-delay=".08">
+          <h3>Progress worth sharing</h3>
+          <p>Turn a biomarker's journey into a glowing card for Instagram or TikTok, like <em>Vitamin D 18 → 42</em>, as a story or a post. It shows only that one value's trend: no name, no dates, no lab.</p>
+          <svg class="spark" viewBox="0 0 300 64" preserveAspectRatio="none" aria-hidden="true"><path d="M6 54 C 70 52, 110 40, 150 30 S 240 12, 294 8"/></svg>
+        </article>
+        <article class="feature glass f-wide reveal">
+          <h3>A summary for your doctor</h3>
+          <p>One PDF with what needs attention, how values changed, every latest result and your questions, in English or Bulgarian, whatever language your doctor reads.</p>
+          <div class="units"><span>English</span><span>Български</span></div>
+        </article>
+        <article class="feature glass f-wide reveal" data-delay=".08">
+          <h3>iPhone and iPad, in step</h3>
+          <p>Optional iCloud sync through your own Apple Account, with encrypted health fields. Lock the app with Face ID if you like.</p>
+          <div class="units"><span>iCloud · optional</span><span>Face ID</span></div>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <section id="pricing" aria-labelledby="pricing-title">
+    <div class="wrap">
+      <span class="eyebrow reveal">Price</span>
+      <h2 id="pricing-title" class="reveal" style="margin-top: 16px; max-width: 16ch;">Free. Every feature, every report.</h2>
+      <div class="pricing">
+        <article class="plan glass reveal">
+          <span class="free-badge">Free for everyone</span>
+          <h3>Nothing to unlock.</h3>
+          <p>Add as many lab reports as you like and see every biomarker change over time. Insights, the journal, medication reminders, iCloud sync, doctor summaries and progress cards are all included.</p>
+          <ul>
+            <li>No in-app purchases</li>
+            <li>No subscription and no trial that turns into one</li>
+            <li>No ads, and nothing about you is sold</li>
+            <li>No account to create</li>
+          </ul>
+        </article>
+        <article class="plan glass reveal" data-delay=".08">
+          <h3>Why free?</h3>
+          <p>Understanding your own blood work shouldn't depend on paying for it. BloodWork runs entirely on your device, so there are no servers to pay for and nothing to sell.</p>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <section aria-labelledby="control-title">
+    <div class="wrap">
+      <span class="eyebrow reveal">You're in control</span>
+      <h2 id="control-title" class="reveal" style="margin-top: 16px; max-width: 14ch;">Your data leaves only when you send it.</h2>
+      <div class="control">
+        <div class="glass reveal"><h3>Share on your terms</h3><p>Export a PDF of a report or all your data as a file, only when you tap Export, and only to where you choose in the share sheet.</p></div>
+        <div class="glass reveal" data-delay=".06"><h3>Delete everything</h3><p>Profile › Privacy &amp; data › Delete all data removes every report, scan, result and note at once, from your iCloud too if you sync. Deleting the app clears this device.</p></div>
+        <div class="glass reveal" data-delay=".12"><h3>Local reminders</h3><p>Retest and medication reminders, and the Live Activities, are created by your iPhone itself. No push server is involved.</p></div>
+      </div>
+    </div>
+  </section>
+
+  <section aria-labelledby="faq-title">
+    <div class="wrap">
+      <span class="eyebrow reveal">Questions</span>
+      <h2 id="faq-title" class="reveal" style="margin-top: 16px;">Good to know</h2>
+      <div class="faq">
+        <details class="glass reveal"><summary>Does BloodWork need an internet connection?</summary><p>No. Scanning, reading, results and insights all work in airplane mode. BloodWork has no server. The only time it goes online is when you turn on syncing with your own iCloud.</p></details>
+        <details class="glass reveal"><summary>Is it really free?</summary><p>Yes. Every feature and unlimited reports, with no in-app purchases, no subscription and no ads.</p></details>
+        <details class="glass reveal"><summary>Can I use it on my iPad too?</summary><p>Yes. Turn on iCloud sync on both devices with the same Apple Account. Your data travels through your own private iCloud, never through us, and health details are stored in encrypted fields.</p></details>
+        <details class="glass reveal"><summary>Is the AI sending my report somewhere?</summary><p>No. BloodWork only uses Apple's on-device foundation model, which runs on your iPhone's chip. If your iPhone doesn't have Apple Intelligence, BloodWork uses its built-in rules instead.</p></details>
+        <details class="glass reveal"><summary>What about backups?</summary><p>Like any app, BloodWork's data is included in your iPhone's own backups (iCloud Backup or a computer), which Apple encrypts and controls. BloodWork never uploads anything to us; the optional iCloud sync goes only to your own iCloud.</p></details>
+        <details class="glass reveal"><summary>Is BloodWork medical advice?</summary><p>No. BloodWork helps you read and keep track of your results. It isn't a medical device and doesn't diagnose anything. Always talk to your doctor about your results.</p></details>
+        <details class="glass reveal"><summary>Which devices are supported?</summary><p>iPhone and iPad with iOS 17 or later, including both displays of iPhone Duo: the outer display folded and the large inner display open, in any orientation. Scanning needs a device camera. The Dynamic Island needs an iPhone that has one; the Lock Screen Live Activity works on every iPhone. The Apple Intelligence features need a supported device with Apple Intelligence turned on.</p></details>
+      </div>
+    </div>
+  </section>
+
+  <section aria-labelledby="closing-title">
+    <div class="wrap closing">
+      <h2 id="closing-title" class="reveal">Know your blood work. <span class="soft">Keep it to yourself.</span></h2>
+      <div class="actions reveal">
+        <span class="btn light" aria-disabled="true">Coming soon to the App Store</span>
+        <a class="btn glass" href="privacy.html">Privacy policy</a>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <div class="wrap">
+    <div class="foot-top">
+      <a class="brand" href="index.html"><img class="app-icon" src="app-icon.png" alt="" width="34" height="34">BloodWork</a>
+      <nav class="foot-links" aria-label="Legal and support">
+        <a href="privacy.html">Privacy Policy</a>
+        <a href="terms.html">Terms of Use</a>
+        <a href="support.html">Support</a>
+        <span class="mono">support@bloodwork.site</span>
+      </nav>
+    </div>
+    <p class="disclaimer">BloodWork is a personal record-keeping tool. It is not a medical device and does not provide medical advice, diagnosis or treatment. Apple, iPhone, Apple Intelligence and App Store are trademarks of Apple Inc. © 2026 BloodWork.</p>
+  </div>
+</footer>
+
+<script src="site.js"></script>
+<script>
+(function () {
+  var reduce = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+  // Phone mockup: a finger slides across the zone bar, the card follows.
+  var markers = [
+    ["Hemoglobin", "14.6", "g/dL", "o"], ["Red blood cells", "4.8", "×10⁶/µL", "o"], ["White blood cells", "6.2", "×10³/µL", "o"],
+    ["HDL cholesterol", "56", "mg/dL", "o"], ["Triglycerides", "120", "mg/dL", "o"], ["Fasting glucose", "92", "mg/dL", "o"],
+    ["ALT", "24", "U/L", "o"], ["AST", "22", "U/L", "o"], ["Creatinine", "0.94", "mg/dL", "o"], ["Urea", "28", "mg/dL", "o"],
+    ["Vitamin B12", "480", "pg/mL", "o"], ["Iron", "92", "µg/dL", "o"], ["Total cholesterol", "198", "mg/dL", "b"],
+    ["LDL cholesterol", "118", "mg/dL", "x"], ["Vitamin D", "24", "ng/mL", "x"]
+  ];
+  var zone = { o: ["Optimal", "var(--optimal)"], b: ["Borderline", "var(--borderline)"], x: ["Out of range", "var(--out)"] };
+  var barsEl = document.getElementById("bars");
+  var finger = document.getElementById("finger");
+  var screen = document.getElementById("screen");
+  var bars = markers.map(function (m) {
+    var bar = document.createElement("span");
+    bar.className = "bar";
+    bar.style.setProperty("--bc", zone[m[3]][1]);
+    barsEl.insertBefore(bar, finger);
+    return bar;
+  });
+  function select(i) {
+    bars.forEach(function (bar, j) {
+      bar.classList.toggle("on", j === i);
+      bar.classList.toggle("near", Math.abs(j - i) === 1);
+    });
+    var m = markers[i];
+    document.getElementById("zName").textContent = m[0];
+    document.getElementById("zVal").textContent = m[1];
+    document.getElementById("zUnit").textContent = m[2];
+    var chip = document.getElementById("zChip");
+    chip.textContent = zone[m[3]][0];
+    chip.style.setProperty("--zc", zone[m[3]][1]);
+    var rect = bars[i].getBoundingClientRect(), parent = barsEl.getBoundingClientRect();
+    finger.style.left = (rect.left - parent.left + rect.width / 2) + "px";
+  }
+  var index = 13;
+  select(index);
+  if (!reduce) {
+    var step = -1;
+    setInterval(function () {
+      if (document.hidden) return;
+      index += step;
+      if (index <= 0 || index >= markers.length - 1) step = -step;
+      select(index);
+    }, 720);
+  }
+  window.addEventListener("resize", function () { select(index); });
+
+  // Privacy statement: words light up as the section scrolls past.
+  var statement = document.getElementById("statement");
+  var section = statement.closest(".statement");
+  var words = [];
+  (function split(node) {
+    Array.prototype.slice.call(node.childNodes).forEach(function (child) {
+      if (child.nodeType === 3) {
+        var frag = document.createDocumentFragment();
+        child.textContent.split(/(\s+)/).forEach(function (part) {
+          if (!part) return;
+          if (/^\s+$/.test(part)) { frag.appendChild(document.createTextNode(part)); return; }
+          var span = document.createElement("span");
+          span.className = "w" + (node.classList && node.classList.contains("key") ? " key" : "");
+          span.textContent = part;
+          frag.appendChild(span);
+          words.push(span);
+        });
+        node.replaceChild(frag, child);
+      } else if (child.nodeType === 1) {
+        split(child);
+      }
+    });
+  })(statement);
+
+  if (!reduce) {
+    section.classList.add("armed");
+    var update = function () {
+      var rect = section.getBoundingClientRect();
+      var travel = rect.height - window.innerHeight;
+      var progress = Math.min(1, Math.max(0, (-rect.top + window.innerHeight * 0.25) / Math.max(travel, 1)));
+      var lit = Math.round(progress * words.length * 1.1);
+      words.forEach(function (w, i) { w.classList.toggle("lit", i < lit); });
+    };
+    window.addEventListener("scroll", function () { requestAnimationFrame(update); }, { passive: true });
+    update();
+  }
+})();
+</script>
+
+</body>
+</html>
